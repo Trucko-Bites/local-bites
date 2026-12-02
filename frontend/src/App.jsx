@@ -114,7 +114,7 @@ export default function App() {
           <LocalShippingIcon sx={{ marginRight: 1 }} />
           {/* noWrap: on phones the title shortens with "..." instead of wrapping */}
           <Typography variant="h6" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>
-            Food Truck Finder
+                        Local Bites
           </Typography>
           <Button color="inherit" startIcon={<StorefrontIcon />} onClick={() => setIsOwnerPanelOpen(true)}>
             Owner

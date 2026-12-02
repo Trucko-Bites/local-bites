@@ -61,7 +61,7 @@ export default function FoodTruckProfile({
             mb: 2,
           }}
         >
-          <Typography variant="h6">Food Truck Profile</Typography>
+          
 
           <Box>
             <IconButton
