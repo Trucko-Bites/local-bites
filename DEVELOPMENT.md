@@ -126,7 +126,7 @@ docker compose exec backend python manage.py test trucks
 
 **HTTPS is required, not optional.** Browsers only give location to pages served over HTTPS (or localhost). Over plain `http://<ec2-ip>`, the map loads but always shows the fallback location. Caddy gets the certificate automatically once a domain points at the instance.
 
-1. **Launch an instance.** Ubuntu 24.04 LTS. t3.small (2 GB RAM) is a sensible starting size, because 1 GB instances can run out of memory during the React build.
+1. **Launch an instance.** Ubuntu 24.04 LTS, **x86 (64-bit)**. t3.small (2 GB RAM) is a sensible starting size, because 1 GB instances can run out of memory during the React build. Do not pick a Graviton (t4g) instance: the `postgis/postgis` image is published for amd64 only.
 2. **Security group.** Inbound 22 (SSH, your IP only), 80, and 443 (TCP and UDP) from anywhere. Do not open 5432.
 3. **Elastic IP.** Allocate one and attach it, so the address survives a stop or start.
 4. **DNS.** Create an `A` record (e.g. `trucks.example.com`) pointing at the Elastic IP *before* first start. Caddy needs it to issue the certificate.
@@ -156,8 +156,8 @@ docker compose exec backend python manage.py test trucks
 6. **Clone and configure.** Run these one at a time:
 
    ```bash
-   git clone https://github.com/<your-account>/food-truck-finder.git
-   cd food-truck-finder
+   git clone https://github.com/Trucko-Bites/local-bites.git
+   cd local-bites
    cp .env.example .env
    nano .env
    ```
@@ -171,6 +171,9 @@ docker compose exec backend python manage.py test trucks
    - `DJANGO_SECURE_COOKIES=true` (login cookies only travel over HTTPS; leave `false` if testing over plain `http://`, or owner login won't stick)
    - `SITE_ADDRESS=trucks.example.com`
    - `VITE_TILE_URL`: a hosted tile provider URL (see below)
+   - `VITE_CLOUDINARY_CLOUD_NAME` and `VITE_CLOUDINARY_UPLOAD_PRESET`: the same values as your laptop `.env`. The preset must be unsigned and limited to images. These are baked into the React build, so changing them later needs `up -d --build`.
+   - `REGISTER_THROTTLE_RATE=50/hour` for a classroom demo (everyone on one Wi-Fi network shares an IP; the default is 5/hour)
+   - `NOMINATIM_USER_AGENT`: the app name plus a team contact, e.g. `LocalBites/1.0 (team@example.com)`. Blank uses a built-in default that points at the GitHub repo.
 
 7. **Start (single command).**
 
@@ -184,7 +187,13 @@ docker compose exec backend python manage.py test trucks
    docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser
    ```
 
-9. **Check it.** `https://trucks.example.com/api/health/` should return `{"status": "ok"}`. To watch Caddy obtain the certificate, run `docker compose -f docker-compose.prod.yml logs -f web`.
+9. **Load the sample trucks (optional, single command).** Safe to re-run: it only adds sample trucks that are missing. Don't add `--replace` in production, because it deletes reviews on sample trucks.
+
+   ```bash
+   docker compose -f docker-compose.prod.yml exec backend python manage.py seed_food_trucks
+   ```
+
+10. **Check it.** `https://trucks.example.com/api/health/` should return `{"status": "ok"}`. To watch Caddy obtain the certificate, run `docker compose -f docker-compose.prod.yml logs -f web`.
 
 ### Updating after a code change (single command, run in the project folder)
 
@@ -197,8 +206,10 @@ Migrations run automatically when the backend container starts.
 ### Data safety
 
 - **Warning: `docker compose down -v` permanently deletes the database and the HTTPS certificates.** The `-v` flag removes the named volumes `postgres_data` and `caddy_data`. Use plain `docker compose -f docker-compose.prod.yml down` to stop the stack and keep the data.
-- The database lives only on the instance's disk. Back it up before relying on it:
-  `docker compose -f docker-compose.prod.yml exec db pg_dump -U food_trucks food_trucks > backup.sql`
+- The database lives only on the instance's disk. Back it up before relying on it (single command, run in the project folder). `-T` turns off the terminal so the dump file isn't corrupted with extra carriage returns:
+  `docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > "backup-$(date +%F).sql"`
+- A backup on the same disk doesn't survive losing the instance. Copy it to your laptop (run on the laptop, not the instance):
+  `scp -i <your-key>.pem ubuntu@<elastic-ip>:local-bites/backup-*.sql .`
 
 ## Map tiles
 

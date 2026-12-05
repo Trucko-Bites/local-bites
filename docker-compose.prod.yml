@@ -30,8 +30,12 @@ services:
   web:
     build:
       context: ./frontend
+      # VITE_* values are read from .env and baked into the React bundle at
+      # build time; rebuild the web image after changing any of them.
       args:
         VITE_TILE_URL: ${VITE_TILE_URL:-}
+        VITE_CLOUDINARY_CLOUD_NAME: ${VITE_CLOUDINARY_CLOUD_NAME:-}
+        VITE_CLOUDINARY_UPLOAD_PRESET: ${VITE_CLOUDINARY_UPLOAD_PRESET:-}
     env_file: .env
     restart: unless-stopped
     ports:
